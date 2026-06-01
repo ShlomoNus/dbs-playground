@@ -1,9 +1,9 @@
 import { Server } from "http";
 
-import { CONFIG } from "./CONFIG";
+import { PORT } from "./CONFIG";
 import { createServer } from "./server";
 
-const port = CONFIG.PORT || 3000;
+const port = PORT || 3000;
 const server = createServer(port);
 
 run(server).catch(err => {

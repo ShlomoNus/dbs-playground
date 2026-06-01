@@ -10,5 +10,26 @@ export const CONFIG = cleanEnv(process.env, {
   NODE_ENV: str({
     choices: nodeEnvOption
   }),
-  PORT: num({ default: 8080 })
+  PORT: num({ default: 8080 }),
+  PG_URL: str({
+    default: "postgresql://postgres:postgres@localhost:5432/app_db"
+  }),
+  REDIS_URL: str({
+    default: "redis://localhost:6379"
+  }),
+  ES_ENDPOINT: str({
+    default: "http://localhost:9200"
+  })
 });
+
+export const {
+  LOG_LEVEL,
+  LOG_PRETTY,
+  NODE_ENV,
+  PORT,
+  PG_URL,
+  REDIS_URL,
+  ES_ENDPOINT
+} = CONFIG;
+
+export default CONFIG;

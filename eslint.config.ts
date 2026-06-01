@@ -1,9 +1,15 @@
+import path from "path";
+import { fileURLToPath } from "url";
+
 import { defineConfig } from "eslint/config";
+import { createTypeScriptImportResolver } from "eslint-import-resolver-typescript";
 import tseslint from "typescript-eslint";
 import stylistic from "@stylistic/eslint-plugin";
 import { importX } from "eslint-plugin-import-x";
 import globals from "globals";
-import tsParser from "@typescript-eslint/parser";
+import unusedImports from "eslint-plugin-unused-imports";
+
+const eslintConfigDir = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig([
   // --- presets ---
@@ -13,31 +19,32 @@ export default defineConfig([
   importX.flatConfigs.recommended as any,
   importX.flatConfigs.typescript as any,
   {
-    files: ['**/*.{js,mjs,cjs,jsx,mjsx,ts,tsx,mtsx}'],
+    files: ['**/*.{tsx}'],
     languageOptions: {
-      parser: tsParser,
+      parser: tseslint.parser,
       parserOptions: {
         projectService: true,
-        tsconfigRootDir: process.cwd(),
+        tsconfigRootDir: eslintConfigDir,
       },
       globals: {
         ...globals.node,
         ...globals.es2025
       },
-      ecmaVersion: 'latest',
-      sourceType: 'module',
+      ecmaVersion: "latest",
+      sourceType: "module",
     },
     rules: {
-      '@stylistic/semi': ['error', 'always', { omitLastInOneLineBlock: true, omitLastInOneLineClassBody: true }],
-      '@stylistic/eol-last': 'off',
-      'import-x/no-dynamic-require': 'warn',
-      'import-x/no-nodejs-modules': 'off',
+      "@stylistic/semi": ["error", "always", { omitLastInOneLineBlock: true, omitLastInOneLineClassBody: true }],
+      "@stylistic/eol-last": "off",
+      "import-x/no-dynamic-require": "warn",
+      "import-x/no-nodejs-modules": "off",
     },
   },
   // --- ignores ---
   {
     ignores: [
       "dist",
+      "lambdaOutput",
       "node_modules",
       "coverage",
       "eslint.config.js",
@@ -47,7 +54,23 @@ export default defineConfig([
 
   // --- rules for your source files ---
   {
-    files: ["src/**/*.ts"],
+    files: ["src/**/*.ts", "scripts/**/*.ts"],
+    languageOptions: {
+      parser: tseslint.parser,
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: eslintConfigDir,
+      },
+    },
+    settings: {
+      "import-x/resolver-next": [
+        createTypeScriptImportResolver({
+          project: path.join(eslintConfigDir, "tsconfig.eslint.json"),
+          alwaysTryTypes: true,
+        }),
+      ],
+    },
+
     rules: {
       // --- stylistic rules ---
       "@stylistic/semi": ["error", "always", { omitLastInOneLineBlock: true, omitLastInOneLineClassBody: true }],
@@ -92,7 +115,13 @@ export default defineConfig([
       ],
 
       // --- general best practices ---
-      "no-duplicate-imports": ["error", { includeExports: true }],
+      "no-duplicate-imports": [
+        "error",
+        {
+          includeExports: true,
+          allowSeparateTypeImports: true
+        }
+      ],
       "no-console": [
         "error",
         { allow: ["warn", "error", "info", "time", "timeEnd"] }
@@ -108,10 +137,6 @@ export default defineConfig([
       // --- TypeScript rules ---
       "@typescript-eslint/no-explicit-any": "warn",
       "@typescript-eslint/explicit-module-boundary-types": "off",
-      "@typescript-eslint/no-unused-vars": [
-        "error",
-        { argsIgnorePattern: "^_" }
-      ],
       "@typescript-eslint/no-floating-promises": "error",
       "@typescript-eslint/no-misused-promises": [
         "error",
@@ -142,5 +167,24 @@ export default defineConfig([
         }
       ]
     }
+  },
+  // --- unused-imports ---
+  {
+    plugins: {
+      "unused-imports": unusedImports,
+    },
+    rules: {
+      "@typescript-eslint/no-unused-vars": "off",
+      "unused-imports/no-unused-imports": "error",
+      "unused-imports/no-unused-vars": [
+        "warn",
+        {
+          "vars": "all",
+          "varsIgnorePattern": "^_",
+          "args": "after-used",
+          "argsIgnorePattern": "^_",
+        },
+      ]
+    },
   }
 ]);

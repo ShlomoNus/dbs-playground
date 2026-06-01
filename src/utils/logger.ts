@@ -1,10 +1,10 @@
 import { pino } from "pino";
 
-import { CONFIG } from "@/CONFIG";
+import { LOG_LEVEL, LOG_PRETTY } from "@/CONFIG";
 
 export const logger = pino({
-  level: CONFIG.LOG_LEVEL,
-  transport: CONFIG.LOG_PRETTY
+  level: LOG_LEVEL,
+  transport: LOG_PRETTY
     ? {
       target: "pino-pretty",
       options: {

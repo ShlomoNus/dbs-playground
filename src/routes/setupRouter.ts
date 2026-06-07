@@ -1,5 +1,5 @@
-import { Router } from "express";
+import { Router, type Router as RouterType } from "express";
 
-const setupRouter = Router();
+const setupRouter: RouterType = Router();
 
 export { setupRouter };

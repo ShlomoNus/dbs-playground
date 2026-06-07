@@ -1,10 +1,10 @@
-import { Router, type Request, type Response } from "express";
+import { Router, type Request, type Response, type Router as RouterType } from "express";
 import { serve, setup } from "swagger-ui-express";
 
 import { openApiDocument } from "@/consts/swagger";
 import { testingEndpointAccessMiddleware } from "@/middleware/testingEndpointAccess";
 
-const testingRouter = Router();
+const testingRouter: RouterType = Router();
 
 testingRouter.use(testingEndpointAccessMiddleware);
 

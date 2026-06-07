@@ -1,4 +1,4 @@
-import { type IncomingMessage, type ServerResponse, type Server, createServer as httpCreateService } from "http";
+import { type IncomingMessage, type ServerResponse, type Server, createServer as createHttpServer } from "http";
 
 import compression from "compression";
 import express, { json } from "express";
@@ -12,7 +12,7 @@ import { logger } from "./utils/logger";
 
 const app = express();
 
-export function createServer(port: number): Server {
+export function createServer(port: number, serverName: string = "Search"): Server {
   app.use(json());
 
   app.use(helmet({
@@ -41,7 +41,7 @@ export function createServer(port: number): Server {
   app.use(testingRouter);
   app.use(setupRouter);
 
-  return httpCreateService(app).listen(port, () => {
-    console.info(`Express with Typescript! http://localhost:${port}`);
+  return createHttpServer(app).listen(port, () => {
+    console.info(`${serverName} API listening on port ${port}`);
   });
 }

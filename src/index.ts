@@ -1,57 +1,103 @@
-import { Server } from "http";
+import { type Server } from "http";
 
-import { PORT } from "./CONFIG";
+import { CONFIG } from "./CONFIG";
 import { createServer } from "./server";
+import { isTestingEnvironment } from "./utils/general";
+import { logger } from "./utils/logger";
 
-const port = PORT || 3000;
-const server = createServer(port);
+type ShutdownSignal = "SIGINT" | "SIGTERM";
 
-run(server).catch(err => {
-  console.error(err);
-});
+type ShutdownHandlerRegistry = Partial<Record<ShutdownSignal, () => void>>;
+
+function getShutdownHandlerRegistry(): ShutdownHandlerRegistry {
+  const key = "__searchApiShutdownHandlers";
+  const globalWithRegistry = globalThis as typeof globalThis & {
+    [key: string]: ShutdownHandlerRegistry | undefined
+  };
+
+  if (!globalWithRegistry[key]) {
+    globalWithRegistry[key] = {};
+  }
+
+  return globalWithRegistry[key] as ShutdownHandlerRegistry;
+}
 
 async function gracefulShutdown(serverInstance: Server) {
   try {
-    console.info("Closing HTTP server...");
-    await serverInstance.close();
+    logger.info("Closing HTTP server...");
+    await new Promise<void>((resolve, reject) => {
+      serverInstance.close(error => {
+        if (error) {
+          reject(error);
+
+          return;
+        }
+
+        resolve();
+      });
+    });
 
     await new Promise(resolve => {
       setTimeout(resolve, 500);
     });
 
-    console.info("Server shut down gracefully.");
+    logger.info("Server shut down gracefully.");
   }
   catch(error) {
-    console.error("Error during graceful shutdown:", error);
+    logger.error({ err: error }, "Error during graceful shutdown");
   }
 }
 
-console.info("Starting server...");
+export async function run() {
+  const port = CONFIG.PORT;
 
-async function run(httpServer: Server) {
-  console.info(`Server listening on port ${port}`);
+  const server = createServer(port, "Search API");
+  let isShuttingDown = false;
 
-  process.on("SIGTERM", () => {
-    void (async() => {
-      try {
-        console.info("Received SIGTERM signal, shutting down gracefully...");
-        await gracefulShutdown(httpServer);
-      }
-      catch(error) {
-        console.error(error);
-      }
-    })();
-  });
+  if (isTestingEnvironment()) {
+    logger.info(`Test server at ${port}`);
+    logger.info(`Swagger UI at http://127.0.0.1:${port}/testing/api-docs`);
+  }
 
-  process.on("SIGINT", () => {
-    void (async() => {
-      try {
-        console.info("Received SIGINT signal, shutting down gracefully...");
-        await gracefulShutdown(httpServer);
+  function registerShutdownSignal(signal: ShutdownSignal) {
+    const registry = getShutdownHandlerRegistry();
+    const existingHandler = registry[signal];
+
+    if (existingHandler) {
+      process.off(signal, existingHandler);
+    }
+
+    const handler = () => {
+      if (isShuttingDown) {
+        logger.info({ signal }, "Shutdown already in progress, skipping duplicate signal");
+
+        return;
       }
-      catch(error) {
-        console.error(error);
-      }
-    })();
-  });
+
+      isShuttingDown = true;
+
+      const signalName = signal === "SIGINT" ? "SIGINT" : "SIGTERM";
+
+      logger.info(`Received ${signalName} signal, shutting down gracefully...`);
+
+      void (async() => {
+        try {
+          await gracefulShutdown(server);
+        }
+        catch(error) {
+          logger.error({ err: error, signal }, `${signalName} shutdown failed`);
+        }
+      })();
+    };
+
+    registry[signal] = handler;
+    process.on(signal, handler);
+  }
+
+  registerShutdownSignal("SIGTERM");
+  registerShutdownSignal("SIGINT");
 }
+
+run().catch(err => {
+  console.error(err);
+});
